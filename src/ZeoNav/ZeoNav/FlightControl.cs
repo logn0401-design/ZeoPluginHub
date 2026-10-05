@@ -270,20 +270,35 @@ namespace ZeoNav
 
         public string Name { get { try { return Grid.DisplayName ?? "Controlled Ship"; } catch { return "Controlled Ship"; } } }
         public Vector3D Position { get { try { return Controller.WorldAABB.Center; } catch { return Controller.GetPosition(); } } }
-        internal readonly WorldMotion Motion=new WorldMotion();
-        private int loggedMotionFault;
+        private readonly WorldMotionPair motionPositions=new WorldMotionPair();
+        internal WorldMotion Motion { get { return motionPositions.Selected; } }
+        private int loggedCenterMotionFault,loggedBoundsMotionFault;
+        private bool lastBoundsMotion;
         internal void UpdateMotion(FlightVelocityApi velocityApi=null)
         {
             try
             {
                 double mass=Mass,bound=Gravity.Length();for(int i=0;i<6;i++)bound+=force[i]/mass;
                 Vector3D modVelocity;
-                if(velocityApi!=null&&velocityApi.TryRead(Grid,out modVelocity))Motion.ObserveMod(Controller.CenterOfMass,Controller.GetShipVelocities().LinearVelocity,modVelocity,MyAPIGateway.Session.GameplayFrameCounter/60d,bound);
-                else Motion.Observe(Controller.CenterOfMass,Controller.GetShipVelocities().LinearVelocity,
+                Vector3D center=Controller.CenterOfMass;
+                Vector3D bounds=Position;
+                Vector3D physics=Controller.GetShipVelocities().LinearVelocity;
+                if(velocityApi!=null&&velocityApi.TryRead(Grid,out modVelocity))motionPositions.ObserveMod(center,bounds,physics,modVelocity,MyAPIGateway.Session.GameplayFrameCounter/60d,bound);
+                else motionPositions.Observe(center,bounds,physics,
                     MyAPIGateway.Session.GameplayFrameCounter/60d,bound);
-                if(Motion.FaultGeneration!=loggedMotionFault){loggedMotionFault=Motion.FaultGeneration;log("MOTION SAMPLE REJECTED // "+Motion.Source+" // "+Motion.LastFault);}
+                if(motionPositions.UsingBounds!=lastBoundsMotion)
+                {
+                    lastBoundsMotion=motionPositions.UsingBounds;
+                    log("MOTION POSITION SOURCE -> "+(lastBoundsMotion?"WORLD BOUNDS":"CENTER OF MASS")+
+                        " // center="+motionPositions.Center.Source+" bounds="+motionPositions.Bounds.Source);
+                }
+                int previousFault=motionPositions.UsingBounds?loggedBoundsMotionFault:loggedCenterMotionFault;
+                if(!Motion.Ready&&Motion.FaultGeneration!=previousFault)
+                    log("MOTION SAMPLE REJECTED // "+Motion.Source+" // "+Motion.LastFault);
+                loggedCenterMotionFault=motionPositions.Center.FaultGeneration;
+                loggedBoundsMotionFault=motionPositions.Bounds.FaultGeneration;
             }
-            catch{Motion.Reset();}
+            catch{motionPositions.Reset();lastBoundsMotion=false;}
         }
         public Vector3D Velocity { get { return Motion.Ready?Motion.Velocity:RawVelocity; } }
         private Vector3D RawVelocity {get{try{return Controller.GetShipVelocities().LinearVelocity;}catch{return Vector3D.Zero;}}}

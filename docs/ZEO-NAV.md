@@ -1,6 +1,6 @@
 # Zeo Nav for Pulsar
 
-**1.1.25 — Current Nav build and Left Shift target aim default**
+**1.1.26 — Server-motion recovery and Left Shift target aim default**
 
 Install **Zeo Nav** from the [Zeo Plugins catalog](../README.md#add-the-catalog). Requires Pulsar 2.4.2 or later, Legacy, Windows, and Space Engineers 1. The matching external HUD downloads automatically; a separate Nav installer or .NET SDK is not needed for players.
 
@@ -24,13 +24,15 @@ The catalog uses the same settings folder and loads its matching overlay from Pu
 
 ## Included behavior
 
-The current Nav build includes the SDX/Epstein main-drive catalog, searchable GPS, auto docking, target selection, intercept and speed matching, configurable flip and terminal controls, and the external HUD. Version 1.1.24 added bounded world-motion revalidation and faster aligned intercept engagement. Version 1.1.25 avoids a duplicate full-flip reserve when already aligned and aborts stalled recovery turns after a bounded retry; a working RCS turn bank can be tried only when the configured mode and active SIG budget permit it. Holding Left Shift opens the target picker by default on a fresh installation. Existing saved key bindings remain unchanged, and the aim key is editable on the Keys page. The [1.0.2 notes](ZEO-NAV-1.0.2.md) document earlier drive and GPS changes.
+The current Nav build includes the SDX/Epstein main-drive catalog, searchable GPS, auto docking, target selection, intercept and speed matching, configurable flip and terminal controls, and the external HUD. Version 1.1.24 added bounded world-motion revalidation and faster aligned intercept engagement. Version 1.1.25 avoids a duplicate full-flip reserve when already aligned and aborts stalled recovery turns after a bounded retry; a working RCS turn bank can be tried only when the configured mode and active SIG budget permit it. Version 1.1.26 verifies the cockpit center of mass and world-bounds center independently against true velocity. It can use the credible position feed during a server correction; when both feeds fail verification it cuts thrust and retains the bounded abort. Holding Left Shift opens the target picker by default on a fresh installation. Existing saved key bindings remain unchanged, and the aim key is editable on the Keys page. The [1.0.2 notes](ZEO-NAV-1.0.2.md) document earlier drive and GPS changes.
 
 ## Updating and checking
 
-Refresh Pulsar sources and fully restart. The Nav log in `%APPDATA%/Pulsar/ZeoNav/zeonav.log` should identify `1.1.25`. The descriptor pins an immutable source commit and SHA-256 hashes for both runtime assets.
+Refresh Pulsar sources and fully restart. The Nav log in `%APPDATA%/Pulsar/ZeoNav/zeonav.log` should identify `1.1.26`. The descriptor pins an immutable source commit and SHA-256 hashes for both runtime assets.
 
-Offline validation passed: 893 flight/control checks, 3,231 UI/settings assertions and the actual Pulsar compiler/loader/asset checks. These do not prove live SIG compliance, turn-bank recovery or flight on a mate's PC. Prefer a creative test before live-server use. A native AMD graphics-path crash was recorded both before and after the local 1.1.25 install; its exact trigger is unresolved, so this release does not claim to fix it.
+Offline validation passed: 899 flight/control checks and 3,231 UI/settings assertions. These do not prove live SIG compliance, motion recovery, turn-bank recovery or flight on a mate's PC. Prefer a creative test before live-server use. A native AMD graphics-path crash was recorded before and after the local 1.1.25 install; its exact trigger is unresolved, so this release does not claim to fix it.
+
+The Trip HUD and its Move / Resize outline are drawn by an external Windows overlay. If both are missing, try Borderless Window mode and check that `ZeoNavOverlay.exe` is running. The layout editor reports when it is waiting for an overlay preview. Streamer Mode excludes the HUD from screen captures by default, so a Discord/Steam stream may omit it even when it is visible on the player's monitor. A friend's missing-HUD report has not yet been verified on that PC; this release does not claim to fix it.
 
 Compact-menu ON/OFF toggles now save independently of unfinished number edits. ENTER/APPLY commits its own numeric field while retaining other drafts. Rebuilt pages clear old input handlers, and clicks/validation failures are recorded in the Nav log. Close and emergency Abort remain available.
 

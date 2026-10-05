@@ -9,6 +9,70 @@ internal static partial class Tests
 {
     private static void FlightFixTests()
     {
+        var paired=new WorldMotionPair();
+        var pairedVelocity=new Vector3D(1216.4,0,0);
+        for(int i=0;i<=120;i++)
+        {
+            double pairedTime=i/60d;
+            paired.ObserveMod(pairedVelocity*pairedTime,pairedVelocity*pairedTime,Vector3D.Right*1000,pairedVelocity,pairedTime,85);
+        }
+        Check("Both ship positions verify the high-speed mod feed",paired.Center.Ready&&paired.Bounds.Ready&&!paired.UsingBounds);
+        for(int i=121;i<=150;i++)
+        {
+            double pairedTime=i/60d;
+            paired.ObserveMod(pairedVelocity*2,pairedVelocity*pairedTime,Vector3D.Right*1000,pairedVelocity,pairedTime,85);
+        }
+        Check("Moving world bounds keep flight verified when center of mass freezes",
+            !paired.Center.Ready&&paired.Bounds.Ready&&paired.UsingBounds&&
+            Math.Abs(paired.Selected.Velocity.Length()-1216.4)<.01&&
+            new MotionRevalidation().Observe(paired.Selected,0)==MotionDecision.Clear);
+        for(int i=151;i<=270;i++)
+        {
+            double pairedTime=i/60d;
+            paired.ObserveMod(pairedVelocity*pairedTime,pairedVelocity*pairedTime,Vector3D.Right*1000,pairedVelocity,pairedTime,85);
+        }
+        Check("Center of mass returns after fresh independent verification",paired.Center.Ready&&!paired.UsingBounds);
+        paired.Reset();
+        for(int i=0;i<=120;i++)
+        {
+            double pairedTime=i/60d;
+            paired.ObserveMod(pairedVelocity*pairedTime,pairedVelocity*pairedTime,Vector3D.Right*1000,pairedVelocity,pairedTime,85);
+        }
+        for(int i=121;i<=150;i++)
+        {
+            double pairedTime=i/60d;
+            paired.ObserveMod(pairedVelocity*pairedTime,pairedVelocity*2,Vector3D.Right*1000,pairedVelocity,pairedTime,85);
+        }
+        Check("Rotating or stale world bounds cannot displace verified center of mass",
+            paired.Center.Ready&&!paired.Bounds.Ready&&!paired.UsingBounds);
+        paired.ObserveMod(new Vector3D(10000000,0,0),new Vector3D(10000000,0,0),Vector3D.Zero,pairedVelocity,4.6,85);
+        Check("A teleport affecting both positions still fails closed",!paired.Selected.Ready&&!paired.Selected.RecoverableFault);
+
+        // Reproduce the repeated fast-center/normal-route displacement seen at
+        // 01:26:39 and 01:27:00 in the October 4 server log.
+        paired.Reset();
+        double centerTrack=0;
+        for(int i=0;i<=120;i++)
+        {
+            double pairedTime=i/60d;
+            centerTrack=1216.4*pairedTime;
+            paired.ObserveMod(new Vector3D(centerTrack,0,0),pairedVelocity*pairedTime,
+                Vector3D.Right*1000,pairedVelocity,pairedTime,85);
+        }
+        double[] serverCorrectionRates={1.65,2.4,3.5};
+        for(int window=0;window<serverCorrectionRates.Length;window++)
+            for(int step=1;step<=30;step++)
+            {
+                int frame=120+window*30+step;
+                double pairedTime=frame/60d;
+                centerTrack+=1216.4*serverCorrectionRates[window]/60d;
+                paired.ObserveMod(new Vector3D(centerTrack,0,0),pairedVelocity*pairedTime,
+                    Vector3D.Right*1000,pairedVelocity,pairedTime,85);
+            }
+        Check("Recorded fast center corrections keep verified route-position motion",
+            !paired.Center.Ready&&paired.Bounds.Ready&&paired.UsingBounds&&
+            new MotionRevalidation().Observe(paired.Selected,0)==MotionDecision.Clear);
+
         foreach(double speed in new[]{1676.4,2930.6,50000d})
         {
             var m=new WorldMotion();var v=new Vector3D(speed,0,0);var gate=new MotionRevalidation();

@@ -2,6 +2,40 @@ using System;
 using VRageMath;
 namespace ZeoNav
 {
+    // Multiplayer can update a controller's center of mass and its world bounds
+    // on different ticks. Keep independent histories so one stale pose cannot
+    // invalidate a velocity that the other pose verifies.
+    internal sealed class WorldMotionPair
+    {
+        internal readonly WorldMotion Center = new WorldMotion();
+        internal readonly WorldMotion Bounds = new WorldMotion();
+        internal WorldMotion Selected
+        {
+            get
+            {
+                if (Center.Ready) return Center;
+                if (Bounds.Ready) return Bounds;
+                if (Center.RecoverableFault) return Center;
+                if (Bounds.RecoverableFault) return Bounds;
+                return Center;
+            }
+        }
+        internal bool UsingBounds { get { return ReferenceEquals(Selected, Bounds); } }
+        internal void ObserveMod(Vector3D center, Vector3D bounds, Vector3D physics,
+            Vector3D velocity, double time, double accelerationBound)
+        {
+            Center.ObserveMod(center, physics, velocity, time, accelerationBound);
+            Bounds.ObserveMod(bounds, physics, velocity, time, accelerationBound);
+        }
+        internal void Observe(Vector3D center, Vector3D bounds, Vector3D physics,
+            double time, double accelerationBound)
+        {
+            Center.Observe(center, physics, time, accelerationBound);
+            Bounds.Observe(bounds, physics, time, accelerationBound);
+        }
+        internal void Reset() { Center.Reset(); Bounds.Reset(); }
+    }
+
     // Independent world-position cross-check. Simulation time avoids render FPS/pause bias.
     internal sealed class WorldMotion
     {
