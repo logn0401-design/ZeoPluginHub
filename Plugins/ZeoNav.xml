@@ -4,15 +4,15 @@
   <RepoId>logn0401-design/ZeoPluginHub</RepoId>
   <FriendlyName>Zeo Nav</FriendlyName>
   <Author>Zeo-Corps</Author>
-  <Tooltip>1.1.27 — Refresh ShipCore speed cap at route start and during flight.</Tooltip>
-  <Description>Ship navigation, signal intercept, velocity matching and docking. AUTO speed cap reads the current ShipCore client value before route control starts, checks for changes during flight, and logs the cap source; a manual speed cap remains available. MAX SIG 0 is unrestricted; saved limits remain intact. Departure/arrival limits hold throughout their zones, with transition ramps outside. Matching capture-safe external HUD; use Borderless Window if an external HUD is hidden by fullscreen. Windows / Pulsar Legacy. Disable older local Nav entries before enabling this catalog entry. Offline validated; test flight behavior in creative first.</Description>
+  <Tooltip>1.1.28 — Use the governed SDX2 speed cap; no-core ships default to 50,000 m/s.</Tooltip>
+  <Description>Ship navigation, signal intercept, velocity matching and docking. AUTO reads Relative Top Speed's governed per-grid ceiling, respects an active ShipCore lower limit, and uses the SDX2 50,000 m/s default when neither mod governs the ship; a manual speed cap remains available. MAX SIG 0 is unrestricted; saved limits remain intact. Departure/arrival limits hold throughout their zones, with transition ramps outside. Matching capture-safe external HUD; use Borderless Window if an external HUD is hidden by fullscreen. Windows / Pulsar Legacy. Disable older local Nav entries before enabling this catalog entry. Offline validated; test flight behavior in creative first.</Description>
   <Runtimes>CLR</Runtimes>
   <Platforms>Windows</Platforms>
-  <Commit>7352366ee86a6a5dfc90d2837665dc364a8219e0</Commit>
+  <Commit>4dfe048e769a06036b59dbc488baf19792401dd3</Commit>
   <SourceDirectories>
     <Directory>loader/ZeoNav/</Directory>
   </SourceDirectories>
-  <Asset Name="ZeoNavRuntime" Path="assets/zeonav/1.1.27/ZeoNav.dll" Sha256="720cb7f67d3f62fe1cd7383b1bbcad523dedb61eaa86522cf84a3c1f8cc7fd69" Reference="true" />
-  <Asset Name="ZeoNavOverlayPackage" Path="assets/zeonav/1.1.27/ZeoNavOverlay.zip" Sha256="a063902ad988795c55a004c2234b347a5f9ec16fb2ce953d8bc072b3828398eb" Extract="true" />
-  <Asset Name="ZeoNavThirdPartyNotice" Path="assets/zeonav/1.1.27/OwendB1-AutoDock-LICENSE.txt" Sha256="1126322e2cc8d165adc4c792eeb195717de2bcc7b39be1ce77959d78e87ef685" />
+  <Asset Name="ZeoNavRuntime" Path="assets/zeonav/1.1.28/ZeoNav.dll" Sha256="b0918bf51cef472a00152ceb64af801e08225b6af93c92badd4ca0ffa173b825" Reference="true" />
+  <Asset Name="ZeoNavOverlayPackage" Path="assets/zeonav/1.1.28/ZeoNavOverlay.zip" Sha256="fc696f55bfc2a6f555aa62978c652aec859306b9d36ef5239dc984c644a70aeb" Extract="true" />
+  <Asset Name="ZeoNavThirdPartyNotice" Path="assets/zeonav/1.1.28/OwendB1-AutoDock-LICENSE.txt" Sha256="1126322e2cc8d165adc4c792eeb195717de2bcc7b39be1ce77959d78e87ef685" />
 </PluginData>
