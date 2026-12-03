@@ -940,7 +940,7 @@ namespace ZeoNav
             // v0.1.5 incorrectly multiplied the ship cap by DriveSlider, which made a
             // 45% signal setting look like a 45 m/s ship and inflated ETAs into days.
             //
-            // AUTO uses ShipCore when available, otherwise the reported server ceiling.
+            // AUTO uses the current physical governor's grid ceiling when available.
             // Neither source may be raised to chase an overspeed ship.
             rawSpeedCap = SpeedCapSourceIsReliable(speedCapSource) ? controlCeiling : 0;
             // Log meaningful changes without spamming a boosting/ramping cap.
@@ -965,7 +965,7 @@ namespace ZeoNav
         {
             string src = (source ?? "").ToUpperInvariant();
             return (src.StartsWith("SHIPCORE") && src.IndexOf("WAIT", StringComparison.Ordinal) < 0) ||
-                   src.StartsWith("OVERRIDE") || src.StartsWith("SERVER LIMIT");
+                   src.StartsWith("RTS") || src.StartsWith("OVERRIDE") || src.StartsWith("ASSUMED CEILING");
         }
 
         private bool SpeedCapIsReliable()

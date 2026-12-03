@@ -20,7 +20,7 @@ namespace ZeoNav
 {
     public sealed class Plugin : IPlugin
     {
-        public const string Version = "1.1.27";
+        public const string Version = "1.1.28";
         private string catalogOverlayPath;
 
         // Pulsar supplies this hash-verified package before Init. Settings remain in dataDir.
@@ -96,6 +96,7 @@ namespace ZeoNav
             Log("IPC command receiver bound dynamically on 127.0.0.1:" + commandPort);
             spectrum = new SpectrumAdapter(Log);
             spectrum.Init();
+            RelativeSpeedCapAdapter.Init(Log);
             targetFlight=new TargetFlight(()=>ship,()=>config,()=>spectrum,targets,Log);
             nav = new NavController(() => ship, () => config, () => spectrum, Log);
             refuel=new NavRefuel(()=>ship,Log,Path.Combine(dataDir,"refuel-recovery.jsonl"));
@@ -120,6 +121,7 @@ namespace ZeoNav
             if(uiHost!=null) { uiHost.Layout=null; uiHost.Bounds=null; }
             try { nav?.Abort("PLUGIN DISPOSE"); } catch { }
             try { spectrum?.Dispose(); } catch { }
+            try { RelativeSpeedCapAdapter.Dispose(); } catch { }
             flightVelocity.Reset();
             try { SpeedCapResolver.Dispose(); } catch { }
             try { rx?.Close(); } catch { }

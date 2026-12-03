@@ -6,17 +6,18 @@ using VRage.Game.ModAPI;
 
 namespace ZeoNav
 {
-    // ShipCore is a live-server dependency, not a compile-time dependency of Zeo Nav.
-    // The client API has changed shape across ShipCore releases, so this adapter binds
-    // TryGetMaxSpeed by capability instead of assuming one exact namespace/signature.
+    // ShipCore and Relative Top Speed are optional live-server dependencies.
+    // The ShipCore client API has changed shape across releases, so bind by capability.
     internal static class SpeedCapResolver
     {
-        // Ceiling supplied for this server by the pilot. AUTO still prefers ShipCore.
+        // Ceiling supplied for this server by the pilot, not read from the server.
         public const double ServerCeilingMps = 50000;
         private static object shipCoreApi;
         private static MethodInfo shipCoreRegister;
         private static MethodInfo shipCoreUnregister;
         private static MethodInfo shipCoreMaxSpeed;
+        private static MethodInfo shipCoreGridCore;
+        private static MethodInfo shipCoreNoCore;
         private static string shipCoreBinding = "NONE";
         private static DateTime lastDiscovery = DateTime.MinValue;
         private static long cachedGridId;
@@ -24,8 +25,8 @@ namespace ZeoNav
         private static string cachedSource = "UNKNOWN";
         private static DateTime cachedAt = DateTime.MinValue;
 
-        // A route start can bypass Nav's short cache. This queries the current
-        // ShipCore client replica; it cannot force a new server snapshot.
+        // A route start bypasses Nav's short cache. Neither API call forces a
+        // new ShipCore server snapshot; RTS reads its synchronized live config.
         public static double Resolve(IMyCubeGrid grid, double overrideMps, double observedSpeed, out string source, bool forceRefresh = false)
         {
             if (SignalBudget.Finite(overrideMps) && overrideMps > 1)
@@ -41,18 +42,35 @@ namespace ZeoNav
                 return cachedSpeed;
             }
 
-            double speed;
-            if (TryShipCore(grid, id, forceRefresh, out speed))
+            double rtsSpeed, shipCoreSpeed;
+            bool rts = RelativeSpeedCapAdapter.TryGet(grid, out rtsSpeed);
+            bool shipCore = TryShipCore(grid, id, forceRefresh, out shipCoreSpeed);
+            if (rts)
             {
-                Cache(id, Math.Min(ServerCeilingMps, speed), "SHIPCORE API // " + shipCoreBinding);
+                // ShipCore reports a nominal default even for a no-core grid,
+                // although its speed force only runs with an active core. RTS
+                // governs that grid instead. For an active/unknown ShipCore,
+                // respect the lower of the two reported physical ceilings.
+                bool? activeCore = shipCore ? ShipCoreHasActiveCore(id) : (bool?)false;
+                bool combine = shipCore && activeCore != false;
+                double speed = combine ? Math.Min(rtsSpeed, shipCoreSpeed) : rtsSpeed;
+                Cache(id, Math.Min(ServerCeilingMps, speed), combine
+                    ? "RTS + SHIPCORE API // " + shipCoreBinding : "RTS API // EFFECTIVE SPEED CEILING");
+                source = cachedSource;
+                return cachedSpeed;
+            }
+            // With no physical ShipCore, its reported 300 m/s is nominal only.
+            // On this SDX2 server, use the pilot's 50 km/s default if RTS has
+            // not supplied a governed grid value yet.
+            if (shipCore && ShipCoreHasActiveCore(id) != false)
+            {
+                Cache(id, Math.Min(ServerCeilingMps, shipCoreSpeed), "SHIPCORE API // " + shipCoreBinding);
                 source = cachedSource;
                 return cachedSpeed;
             }
 
-            // The reported server ceiling is stable, even if the ship is overspeed.
-            // Do not raise the cap to chase observed velocity while the API is unavailable.
-            speed = ServerCeilingMps;
-            Cache(id, speed, "SERVER LIMIT / 50000 M/S");
+            // Fixed server-specific assumption. Do not raise it to chase speed.
+            Cache(id, ServerCeilingMps, "ASSUMED CEILING / 50000 M/S");
             source = cachedSource;
             return cachedSpeed;
         }
@@ -69,6 +87,8 @@ namespace ZeoNav
             shipCoreRegister = null;
             shipCoreUnregister = null;
             shipCoreMaxSpeed = null;
+            shipCoreGridCore = null;
+            shipCoreNoCore = null;
             shipCoreBinding = "NONE";
             cachedGridId = 0; cachedSpeed = 0; cachedAt = DateTime.MinValue; lastDiscovery = DateTime.MinValue;
         }
@@ -124,6 +144,36 @@ namespace ZeoNav
                 // ShipCore can be loaded before its synchronized grid snapshot exists.
             }
             return false;
+        }
+
+        private static bool? ShipCoreHasActiveCore(long gridId)
+        {
+            if (shipCoreGridCore == null || shipCoreApi == null) return null;
+            try
+            {
+                object gridResult = shipCoreGridCore.Invoke(shipCoreApi, new object[] { gridId });
+                if (ReadMember(gridResult, "Success") is bool && !(bool)ReadMember(gridResult, "Success")) return null;
+                object core = ReadMember(gridResult, "Value");
+                if (core == null) return null;
+                string subtype = ReadMember(core, "SubtypeId") as string;
+                string name = ReadMember(core, "UniqueName") as string;
+                if (shipCoreNoCore != null)
+                {
+                    object noCoreResult = shipCoreNoCore.Invoke(shipCoreApi, null);
+                    if (!(ReadMember(noCoreResult, "Success") is bool) || (bool)ReadMember(noCoreResult, "Success"))
+                    {
+                        object noCore = ReadMember(noCoreResult, "Value");
+                        string noCoreSubtype = ReadMember(noCore, "SubtypeId") as string;
+                        string noCoreName = ReadMember(noCore, "UniqueName") as string;
+                        if (noCore != null && !String.IsNullOrEmpty(noCoreName) &&
+                            String.Equals(name, noCoreName, StringComparison.OrdinalIgnoreCase) &&
+                            String.Equals(subtype, noCoreSubtype, StringComparison.OrdinalIgnoreCase)) return false;
+                    }
+                }
+                if (String.IsNullOrEmpty(subtype)) return false;
+                return true;
+            }
+            catch { return null; }
         }
 
         private static bool BuildGridArgument(Type parameterType, IMyCubeGrid grid, long gridId, out object value)
@@ -198,6 +248,8 @@ namespace ZeoNav
             shipCoreRegister = null;
             shipCoreUnregister = null;
             shipCoreMaxSpeed = null;
+            shipCoreGridCore = null;
+            shipCoreNoCore = null;
             shipCoreBinding = "NONE";
 
             try
@@ -226,6 +278,7 @@ namespace ZeoNav
                         string full = t.FullName ?? t.Name ?? "";
                         bool shipCoreNamed = assemblyName.IndexOf("shipcore", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                              full.IndexOf("shipcore", StringComparison.OrdinalIgnoreCase) >= 0;
+                        if (!shipCoreNamed) continue;
 
                         MethodInfo[] methods;
                         try { methods = t.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static); }
@@ -275,6 +328,8 @@ namespace ZeoNav
                 shipCoreRegister = register;
                 shipCoreUnregister = unregister;
                 shipCoreMaxSpeed = bestMethod;
+                shipCoreGridCore = bestType.GetMethod("TryGetGridCore", BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(long) }, null);
+                shipCoreNoCore = bestType.GetMethod("TryGetNoCoreConfig", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null);
                 shipCoreBinding = (bestType.FullName ?? bestType.Name) + "." + DescribeMethod(bestMethod);
             }
             catch { }

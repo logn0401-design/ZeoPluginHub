@@ -5,7 +5,7 @@ Space Engineers plugins for Windows and Pulsar Legacy, with native settings menu
 | Plugin | Release | Purpose |
 |---|---|---|
 | Zeo Core | 1.0.8 | Tactical HUD, shared tracks, distress, docked refill and configurable signals |
-| Zeo Nav | 1.1.27 | Navigation, signal intercept, velocity matching and docking |
+| Zeo Nav | 1.1.28 | Navigation, signal intercept, velocity matching and docking |
 | Zeo PDC Manager | 0.3.31 | WeaponCore point-defense management and threat/weapon diagnostics |
 | Zeo Ore Helper | 1.0.5 | Ore surveys, asteroid/deposit search and configurable mining HUD |
 
@@ -31,7 +31,7 @@ For immediate Nav testing, download [Nav fast-update setup](https://github.com/l
 
 Core's MENU KEY now supports click, press a key, then APPLY; Escape/Cancel discards a draft. Existing shortcuts are retained. Clear+Apply disables Core's shortcut; Pulsar Configure can reopen it. Core also includes the accumulated HUD, refill, tracking, help and performance-candidate work. PDC and Ore preserve their existing capture UI and protect text entry from menu hotkeys. PDC now receives its overlay from the same verified catalog release as its runtime.
 
-Nav 1.1.27 bypasses its speed-cap cache when a route starts, checks the cap more frequently during flight, and logs cap changes with the source and controlled grid. ShipCore still supplies its own synchronized value; a stale ShipCore replica cannot be refreshed by Nav alone. The 1.1.26 motion recovery and earlier SIG-zone, recovery-turn and ETA changes remain. Existing settings and keys remain unchanged. Only Nav changes in this update. See [Nav notes](docs/ZEO-NAV.md) and [validation](docs/ZEO-NAV-VALIDATION.md).
+Nav 1.1.28 reads Relative Top Speed's governed per-grid ceiling on SDX2. ShipCore's nominal 300 m/s no-core value no longer caps Nav; if the RTS API is unavailable on a no-core ship, AUTO uses this server's 50,000 m/s default. An active ShipCore and RTS use the lower reported ceiling. Route-start and in-flight refresh, existing settings and keys remain. Only Nav changes in this update. See [Nav notes](docs/ZEO-NAV.md) and [validation](docs/ZEO-NAV-VALIDATION.md).
 
 Build, settings, migration and isolated loader/asset tests passed. These checks do not replace in-game multiplayer, flight, capture or heavy-combat validation. See [release validation](docs/CATALOG_RELEASE_2026-09-26.md) for the earlier catalog release.
 

@@ -52,7 +52,7 @@ internal static partial class Tests
         Check("Future SDX drive variants need no code update",DriveClassifier.IsMain("MyObjectBuilder_Thrust/sdx_driveNewFamily11x11","",0));
         string source;
         SpeedCapResolver.Dispose();
-        Check("AUTO uses reported 50000 m/s server ceiling without ShipCore", SpeedCapResolver.Resolve(null,0,0,out source)==50000 && source.StartsWith("SERVER LIMIT"));
+        Check("AUTO labels fixed 50000 m/s fallback as assumed", SpeedCapResolver.Resolve(null,0,0,out source)==50000 && source.StartsWith("ASSUMED CEILING"));
         Check("Overspeed does not raise the AUTO server ceiling", SpeedCapResolver.Resolve(null,0,60000,out source)==50000);
         Check("Explicit lower speed limit survives", SpeedCapResolver.Resolve(null,12000,0,out source)==12000);
         Check("Explicit speed cannot exceed server maximum", SpeedCapResolver.Resolve(null,90000,0,out source)==50000);
@@ -66,6 +66,35 @@ internal static partial class Tests
         Check("Route-start refresh bypasses the recent Nav cache",SpeedCapResolver.Resolve(capGrid,0,0,out source,true)==1200&&SpeedCapFixture.Calls==2);
         Check("Subsequent flight reads use the refreshed cap",SpeedCapResolver.Resolve(capGrid,0,0,out source)==1200);
         Check("Explicit pilot cap keeps precedence over ShipCore",SpeedCapResolver.Resolve(capGrid,250,0,out source,true)==250&&source=="OVERRIDE"&&SpeedCapFixture.Calls==2);
+        SpeedCapResolver.Dispose();
+        var rtsEndpoints=new Dictionary<string,Delegate> {
+            {"IsGoverned",new Func<IMyCubeGrid,bool>(g=>SpeedCapFixture.Governed)},
+            {"GetEffectiveSpeedCeiling",new Func<IMyCubeGrid,float>(g=>SpeedCapFixture.RtsValue)}
+        };
+        RelativeSpeedCapAdapter.Accept("ApiEndpointRequest");
+        RelativeSpeedCapAdapter.Accept(new Dictionary<string,Delegate> { {"IsGoverned",new Func<IMyCubeGrid,bool>(g=>true)} });
+        Check("Incomplete RTS handshake leaves AUTO on assumed fallback",SpeedCapResolver.Resolve(capGrid,0,0,out source,true)==50000);
+        RelativeSpeedCapAdapter.Accept(rtsEndpoints);
+        SpeedCapFixture.Governed=true; SpeedCapFixture.RtsValue=1200;
+        Check("RTS governed grid supplies live cap without ShipCore",SpeedCapResolver.Resolve(capGrid,0,0,out source,true)==1200&&source.StartsWith("RTS API"));
+        SpeedCapFixture.RtsValue=5000;
+        Check("RTS cap update is read on refreshed route",SpeedCapResolver.Resolve(capGrid,0,0,out source,true)==5000&&source.StartsWith("RTS API"));
+        SpeedCapFixture.Value=300;
+        var coreFixture=new SpeedCapFixture();
+        typeof(SpeedCapResolver).GetField("shipCoreApi",BindingFlags.NonPublic|BindingFlags.Static).SetValue(null,coreFixture);
+        typeof(SpeedCapResolver).GetField("shipCoreMaxSpeed",BindingFlags.NonPublic|BindingFlags.Static).SetValue(null,typeof(SpeedCapFixture).GetMethod("TryGetMaxSpeed"));
+        typeof(SpeedCapResolver).GetField("shipCoreGridCore",BindingFlags.NonPublic|BindingFlags.Static).SetValue(null,typeof(SpeedCapFixture).GetMethod("TryGetGridCore"));
+        typeof(SpeedCapResolver).GetField("shipCoreNoCore",BindingFlags.NonPublic|BindingFlags.Static).SetValue(null,typeof(SpeedCapFixture).GetMethod("TryGetNoCoreConfig"));
+        SpeedCapFixture.CoreSubtype="";
+        Check("ShipCore nominal 300 does not cap RTS-governed no-core ship",SpeedCapResolver.Resolve(capGrid,0,0,out source,true)==5000&&source.StartsWith("RTS API"));
+        SpeedCapFixture.CoreSubtype="CombatCore";
+        Check("Active ShipCore and RTS use lower physical cap",SpeedCapResolver.Resolve(capGrid,0,0,out source,true)==300&&source.StartsWith("RTS + SHIPCORE"));
+        SpeedCapFixture.Governed=false;
+        Check("Ungoverned RTS leaves active ShipCore cap intact",SpeedCapResolver.Resolve(capGrid,0,0,out source,true)==300&&source.StartsWith("SHIPCORE"));
+        SpeedCapFixture.CoreSubtype="";
+        Check("No-core ship defaults to SDX2 50 km/s when RTS is unavailable",SpeedCapResolver.Resolve(capGrid,0,0,out source,true)==50000&&source.StartsWith("ASSUMED CEILING"));
+        Check("Pilot override wins over both mod APIs",SpeedCapResolver.Resolve(capGrid,250,0,out source,true)==250&&source=="OVERRIDE");
+        RelativeSpeedCapAdapter.Dispose();
         SpeedCapResolver.Dispose();
         var gate=new AlignmentThrustGate();
         Check("Unaligned ship cannot start a burn",!gate.Allow(.3));
@@ -145,12 +174,19 @@ internal static partial class Tests
     }
 }
 
-internal static class SpeedCapFixture
+internal sealed class SpeedCapFixture
 {
     internal static float Value;
+    internal static float RtsValue;
+    internal static bool Governed;
+    internal static string CoreSubtype;
     internal static int Calls;
     public static float TryGetMaxSpeed(long gridId){Calls++;return gridId==424242?Value:0;}
+    public CoreResult TryGetGridCore(long gridId){return new CoreResult{Success=true,Value=new CoreData{SubtypeId=CoreSubtype,UniqueName=String.IsNullOrEmpty(CoreSubtype)?"NoCore":"Combat"}};}
+    public CoreResult TryGetNoCoreConfig(){return new CoreResult{Success=true,Value=new CoreData{SubtypeId="",UniqueName="NoCore"}};}
 }
+internal sealed class CoreResult { public bool Success; public CoreData Value; }
+internal sealed class CoreData { public string SubtypeId,UniqueName; }
 
 internal sealed class DriveFixture
 {

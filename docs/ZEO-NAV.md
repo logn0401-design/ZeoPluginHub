@@ -1,6 +1,6 @@
 # Zeo Nav for Pulsar
 
-**1.1.27 — Fresh route-start speed cap and Left Shift target aim default**
+**1.1.28 — Live SDX2 speed source and 50,000 m/s default**
 
 Install **Zeo Nav** from the [Zeo Plugins catalog](../README.md#add-the-catalog). Requires Pulsar 2.4.2 or later, Legacy, Windows, and Space Engineers 1. The matching external HUD downloads automatically; a separate Nav installer or .NET SDK is not needed for players.
 
@@ -28,11 +28,11 @@ The current Nav build includes the SDX/Epstein main-drive catalog, searchable GP
 
 ## Updating and checking
 
-Refresh Pulsar sources and fully restart. The Nav log in `%APPDATA%/Pulsar/ZeoNav/zeonav.log` should identify `1.1.27`. The descriptor pins an immutable source commit and SHA-256 hashes for both runtime assets.
+Refresh Pulsar sources and fully restart. The Nav log in `%APPDATA%/Pulsar/ZeoNav/zeonav.log` should identify `1.1.28`. The descriptor pins an immutable source commit and SHA-256 hashes for both runtime assets.
 
-Version 1.1.27 bypasses Nav's short cap cache on Start Route, before taking thrust or gyro authority. During flight it rechecks the ShipCore client API at most every 0.25 seconds, applies changes to speed control and route planning immediately, and rate-limits cap-change logs to once per second. `ROUTE SPEED CAP` and `SPEED CAP UPDATE` log lines identify the value, source, controlled grid and pilot override. A manual speed-cap override still takes precedence. The ShipCore API reads a synchronized client replica; Nav cannot force a new server snapshot. If it continues reporting 300 m/s, compare ShipCore's own display at the same moment and send the Nav log.
+Version 1.1.28 reads Relative Top Speed's effective speed ceiling only when that mod says it governs the controlled grid. ShipCore can report a nominal 300 m/s for a ship with no active core even though it does not enforce that value; Nav now ignores that no-core value. If RTS is unavailable on a no-core grid, AUTO uses the SDX2 server default of 50,000 m/s. When both mods report an active limit, Nav respects the lower one. A manual speed cap still takes precedence. Nav refreshes the current source at route start and at most every 0.25 seconds during flight. `ROUTE SPEED CAP` and `SPEED CAP UPDATE` identify the value and source; look for `RTS API`, `RTS + SHIPCORE API`, or `ASSUMED CEILING`. The fixed 50,000 m/s fallback is a server-specific assumption, not telemetry.
 
-Offline validation passed: 904 flight/control checks and 3,231 UI/settings assertions. These do not prove live cap synchronization, SIG compliance, motion recovery, turn-bank recovery or flight on a mate's PC. Prefer a creative test before live-server use. A native AMD graphics-path crash was recorded before and after the local 1.1.25 install; its exact trigger is unresolved, so this release does not claim to fix it.
+Offline validation passed: 912 flight/control checks and 3,231 UI/settings assertions. These do not prove live cap synchronization, SIG compliance, motion recovery, turn-bank recovery or flight on a mate's PC. Prefer a creative test before live-server use. A native AMD graphics-path crash was recorded before and after the local 1.1.25 install; its exact trigger is unresolved, so this release does not claim to fix it.
 
 The Trip HUD and its Move / Resize outline are drawn by an external Windows overlay. If both are missing, try Borderless Window mode and check that `ZeoNavOverlay.exe` is running. The layout editor reports when it is waiting for an overlay preview. Streamer Mode excludes the HUD from screen captures by default, so a Discord/Steam stream may omit it even when it is visible on the player's monitor. A friend's missing-HUD report has not yet been verified on that PC; this release does not claim to fix it.
 
