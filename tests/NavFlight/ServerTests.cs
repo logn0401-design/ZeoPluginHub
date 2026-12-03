@@ -56,6 +56,17 @@ internal static partial class Tests
         Check("Overspeed does not raise the AUTO server ceiling", SpeedCapResolver.Resolve(null,0,60000,out source)==50000);
         Check("Explicit lower speed limit survives", SpeedCapResolver.Resolve(null,12000,0,out source)==12000);
         Check("Explicit speed cannot exceed server maximum", SpeedCapResolver.Resolve(null,90000,0,out source)==50000);
+        var capGrid=FixtureProxy.Make<IMyCubeGrid>(call=>call.MethodName=="get_EntityId"?424242L:FixtureProxy.Default(call));
+        SpeedCapFixture.Value=300; SpeedCapFixture.Calls=0;
+        typeof(SpeedCapResolver).GetField("shipCoreMaxSpeed",BindingFlags.NonPublic|BindingFlags.Static)
+            .SetValue(null,typeof(SpeedCapFixture).GetMethod("TryGetMaxSpeed"));
+        Check("ShipCore speed read starts at 300",SpeedCapResolver.Resolve(capGrid,0,0,out source)==300&&SpeedCapFixture.Calls==1&&source.StartsWith("SHIPCORE"));
+        SpeedCapFixture.Value=1200;
+        Check("Normal read may reuse a recent speed cap",SpeedCapResolver.Resolve(capGrid,0,0,out source)==300&&SpeedCapFixture.Calls==1);
+        Check("Route-start refresh bypasses the recent Nav cache",SpeedCapResolver.Resolve(capGrid,0,0,out source,true)==1200&&SpeedCapFixture.Calls==2);
+        Check("Subsequent flight reads use the refreshed cap",SpeedCapResolver.Resolve(capGrid,0,0,out source)==1200);
+        Check("Explicit pilot cap keeps precedence over ShipCore",SpeedCapResolver.Resolve(capGrid,250,0,out source,true)==250&&source=="OVERRIDE"&&SpeedCapFixture.Calls==2);
+        SpeedCapResolver.Dispose();
         var gate=new AlignmentThrustGate();
         Check("Unaligned ship cannot start a burn",!gate.Allow(.3));
         Check("Burn acquires within quarter degree",gate.Allow(.24));
@@ -132,6 +143,13 @@ internal static partial class Tests
         ship.EndThrustControl(false);
         Check("Leaving docking restores normal force model and clears RCS",!ship.RcsOnly&&rcs.Override==0&&ship.Force(MoveDir.Forward)==551500000);
     }
+}
+
+internal static class SpeedCapFixture
+{
+    internal static float Value;
+    internal static int Calls;
+    public static float TryGetMaxSpeed(long gridId){Calls++;return gridId==424242?Value:0;}
 }
 
 internal sealed class DriveFixture

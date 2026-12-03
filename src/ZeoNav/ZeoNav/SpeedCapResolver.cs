@@ -24,7 +24,9 @@ namespace ZeoNav
         private static string cachedSource = "UNKNOWN";
         private static DateTime cachedAt = DateTime.MinValue;
 
-        public static double Resolve(IMyCubeGrid grid, double overrideMps, double observedSpeed, out string source)
+        // A route start can bypass Nav's short cache. This queries the current
+        // ShipCore client replica; it cannot force a new server snapshot.
+        public static double Resolve(IMyCubeGrid grid, double overrideMps, double observedSpeed, out string source, bool forceRefresh = false)
         {
             if (SignalBudget.Finite(overrideMps) && overrideMps > 1)
             {
@@ -33,14 +35,14 @@ namespace ZeoNav
             }
 
             long id = grid == null ? 0 : grid.EntityId;
-            if (id == cachedGridId && cachedSpeed > 1 && (DateTime.UtcNow - cachedAt).TotalSeconds < .75)
+            if (!forceRefresh && id == cachedGridId && cachedSpeed > 1 && (DateTime.UtcNow - cachedAt).TotalSeconds < .25)
             {
                 source = cachedSource;
                 return cachedSpeed;
             }
 
             double speed;
-            if (TryShipCore(grid, id, out speed))
+            if (TryShipCore(grid, id, forceRefresh, out speed))
             {
                 Cache(id, Math.Min(ServerCeilingMps, speed), "SHIPCORE API // " + shipCoreBinding);
                 source = cachedSource;
@@ -79,14 +81,14 @@ namespace ZeoNav
             cachedAt = DateTime.UtcNow;
         }
 
-        private static bool TryShipCore(IMyCubeGrid grid, long gridId, out double speed)
+        private static bool TryShipCore(IMyCubeGrid grid, long gridId, bool forceDiscovery, out double speed)
         {
             speed = 0;
             if (grid == null || gridId == 0) return false;
 
             if (shipCoreMaxSpeed == null)
             {
-                if ((DateTime.UtcNow - lastDiscovery).TotalSeconds < 2.0) return false;
+                if (!forceDiscovery && (DateTime.UtcNow - lastDiscovery).TotalSeconds < 2.0) return false;
                 DiscoverShipCore();
             }
             if (shipCoreMaxSpeed == null) return false;

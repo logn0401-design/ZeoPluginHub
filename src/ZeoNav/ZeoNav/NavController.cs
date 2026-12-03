@@ -51,6 +51,9 @@ namespace ZeoNav
         private double commandSpeed;
         private double rawSpeedCap;
         private string speedCapSource = "UNKNOWN";
+        private double loggedSpeedCap = -1;
+        private string loggedSpeedCapSource = "UNKNOWN";
+        private DateTime lastSpeedCapLog = DateTime.MinValue;
         private Vector3D lastGps;
         private string lastName;
         private double lastBuffer;
@@ -142,6 +145,14 @@ namespace ZeoNav
             Vector3D dir = path / rawDist;
             navTarget = gps - dir * bufferMeters;
             routeStartDistance = Vector3D.Distance(routeStart, navTarget);
+            // Get the current cap before taking thrust/gyro authority. A recent
+            // preview reading must not determine a new route's first flight plan.
+            commandSpeed = GetSpeedCap(c, effectiveDriveRatio, true);
+            loggedSpeedCap = rawSpeedCap;
+            loggedSpeedCapSource = speedCapSource;
+            lastSpeedCapLog = DateTime.UtcNow;
+            log("ROUTE SPEED CAP // cap=" + rawSpeedCap.ToString("0.0") + "m/s source=" + speedCapSource +
+                " grid=" + (s.Grid == null ? 0 : s.Grid.EntityId) + " override=" + c.SpeedCapOverride.ToString("0.0") + "m/s");
             etaPresentation.Reset(); recoveryTurnTracking=recoveryRcsRetry=false;
             lastDistance = routeStartDistance;
             distanceGrowingTicks = 0;
@@ -919,11 +930,11 @@ namespace ZeoNav
             return ratio;
         }
 
-        private double GetSpeedCap(NavConfig c, double ratio)
+        private double GetSpeedCap(NavConfig c, double ratio, bool forceRefresh = false)
         {
             ShipContext s = getShip();
             double observed = s == null ? 0 : s.Velocity.Length();
-            double controlCeiling = SpeedCapResolver.Resolve(s == null ? null : s.Grid, c.SpeedCapOverride, observed, out speedCapSource);
+            double controlCeiling = SpeedCapResolver.Resolve(s == null ? null : s.Grid, c.SpeedCapOverride, observed, out speedCapSource, forceRefresh);
 
             // SPEED/SIGNAL limits thrust/emission, not the physical speed ceiling.
             // v0.1.5 incorrectly multiplied the ship cap by DriveSlider, which made a
@@ -932,6 +943,21 @@ namespace ZeoNav
             // AUTO uses ShipCore when available, otherwise the reported server ceiling.
             // Neither source may be raised to chase an overspeed ship.
             rawSpeedCap = SpeedCapSourceIsReliable(speedCapSource) ? controlCeiling : 0;
+            // Log meaningful changes without spamming a boosting/ramping cap.
+            // The new value is applied to control and ETA immediately regardless
+            // of the diagnostic log rate.
+            DateTime now = DateTime.UtcNow;
+            if (active && (Math.Abs(rawSpeedCap - loggedSpeedCap) >= 1 ||
+                !String.Equals(speedCapSource, loggedSpeedCapSource, StringComparison.Ordinal)) &&
+                (now - lastSpeedCapLog).TotalSeconds >= 1)
+            {
+                log("SPEED CAP UPDATE // " + loggedSpeedCap.ToString("0.0") + " -> " + rawSpeedCap.ToString("0.0") +
+                    "m/s source=" + speedCapSource + " grid=" + (s == null || s.Grid == null ? 0 : s.Grid.EntityId) +
+                    " override=" + c.SpeedCapOverride.ToString("0.0") + "m/s");
+                loggedSpeedCap = rawSpeedCap;
+                loggedSpeedCapSource = speedCapSource;
+                lastSpeedCapLog = now;
+            }
             return Math.Max(1, controlCeiling);
         }
 
